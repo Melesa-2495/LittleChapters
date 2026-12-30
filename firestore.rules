@@ -1,0 +1,373 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Core primitives
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isVerifiedOwner(userId) {
+      return isOwner(userId) && request.auth.token.email_verified == true;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isOptionalId(val) {
+      return val is string && val.size() <= 128 && (val == '' || val.matches('^[a-zA-Z0-9_\\-]+$'));
+    }
+
+    function isDateString(val) {
+      return val is string && val.size() == 10 && val.matches('^\\d{4}-\\d{2}-\\d{2}$');
+    }
+
+    function isOptionalDateString(val) {
+      return val is string && val.size() <= 10 && (val == '' || val.matches('^\\d{4}-\\d{2}-\\d{2}$'));
+    }
+
+    function isValidImageMime(val) {
+      return val is string && val in ['image/jpeg', 'image/png', 'image/webp'];
+    }
+
+    function isValidRecordMime(val) {
+      return val is string && val in ['', 'application/pdf', 'image/jpeg', 'image/png', 'image/webp'];
+    }
+
+    function isValidUploadMime(val) {
+      return val is string && val in ['image/jpeg', 'image/png', 'image/webp', 'application/pdf'];
+    }
+
+    function hasConsistentAttachment(fileId, fileName, mimeType, sizeBytes) {
+      return (fileId == '' && fileName == '' && mimeType == '' && sizeBytes == 0)
+        || (fileId != '' && fileName.size() >= 1 && mimeType != '' && sizeBytes >= 1);
+    }
+
+    // 1. ChildProfile validator
+    function isValidChildProfile(data, userId) {
+      return data.keys().hasAll(['ownerId', 'name', 'dob', 'photoFileId', 'gender', 'bloodGroup', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'name', 'dob', 'photoFileId', 'gender', 'bloodGroup', 'createdAt', 'updatedAt'])
+        && data.ownerId is string && data.ownerId == userId
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 100
+        && isDateString(data.dob)
+        && isOptionalId(data.photoFileId)
+        && data.gender is string && data.gender in ['', 'Girl', 'Boy', 'Non-binary', 'Prefer not to say']
+        && data.bloodGroup is string && data.bloodGroup in ['', 'A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-', 'Unknown']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // 2. Milestone validator
+    function isValidMilestone(data, userId) {
+      return data.keys().hasAll(['ownerId', 'title', 'description', 'date', 'category', 'photoFileIds', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'title', 'description', 'date', 'category', 'photoFileIds', 'createdAt', 'updatedAt'])
+        && data.ownerId is string && data.ownerId == userId
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 120
+        && data.description is string && data.description.size() <= 1500
+        && isDateString(data.date)
+        && data.category is string && data.category in ['Firsts', 'Motor Skills', 'Language', 'Social', 'Cognitive', 'Health', 'Achievement', 'Other']
+        && data.photoFileIds is list && data.photoFileIds.size() <= 6
+        && (data.photoFileIds.size() == 0 || (data.photoFileIds[0] is string && data.photoFileIds[0].size() >= 1 && data.photoFileIds[0].size() <= 128 && data.photoFileIds[0].matches('^[a-zA-Z0-9_\\-]+$')))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // 3. Memory validator
+    function isValidMemory(data, userId) {
+      return data.keys().hasAll(['ownerId', 'fileId', 'fileName', 'mimeType', 'caption', 'date', 'album', 'milestoneId', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'fileId', 'fileName', 'mimeType', 'caption', 'date', 'album', 'milestoneId', 'createdAt', 'updatedAt'])
+        && data.ownerId is string && data.ownerId == userId
+        && isValidId(data.fileId)
+        && data.fileName is string && data.fileName.size() >= 1 && data.fileName.size() <= 160
+        && isValidImageMime(data.mimeType)
+        && data.caption is string && data.caption.size() <= 500
+        && isDateString(data.date)
+        && data.album is string && data.album.size() >= 1 && data.album.size() <= 60
+        && isOptionalId(data.milestoneId)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // 4. HealthRecord validator
+    function isValidHealthRecord(data, userId) {
+      return data.keys().hasAll(['ownerId', 'title', 'category', 'doctor', 'consultationDate', 'notes', 'fileId', 'fileName', 'mimeType', 'sizeBytes', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'title', 'category', 'doctor', 'consultationDate', 'notes', 'fileId', 'fileName', 'mimeType', 'sizeBytes', 'createdAt', 'updatedAt'])
+        && data.ownerId is string && data.ownerId == userId
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 140
+        && data.category is string && data.category in ['Prescription', 'Medical Report', 'Lab Report', 'Consultation Note', 'Other']
+        && data.doctor is string && data.doctor.size() <= 120
+        && isDateString(data.consultationDate)
+        && data.notes is string && data.notes.size() <= 2000
+        && isOptionalId(data.fileId)
+        && data.fileName is string && data.fileName.size() <= 160
+        && isValidRecordMime(data.mimeType)
+        && data.sizeBytes is int && data.sizeBytes >= 0 && data.sizeBytes <= 2097152
+        && hasConsistentAttachment(data.fileId, data.fileName, data.mimeType, data.sizeBytes)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // 5. Vaccination validator
+    function isValidVaccination(data, userId) {
+      return data.keys().hasAll(['ownerId', 'vaccineName', 'doseNumber', 'completedDate', 'nextDueDate', 'doctor', 'clinic', 'notes', 'certificateFileId', 'certificateFileName', 'certificateMimeType', 'certificateSizeBytes', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'vaccineName', 'doseNumber', 'completedDate', 'nextDueDate', 'doctor', 'clinic', 'notes', 'certificateFileId', 'certificateFileName', 'certificateMimeType', 'certificateSizeBytes', 'createdAt', 'updatedAt'])
+        && data.ownerId is string && data.ownerId == userId
+        && data.vaccineName is string && data.vaccineName.size() >= 1 && data.vaccineName.size() <= 120
+        && data.doseNumber is string && data.doseNumber.size() >= 1 && data.doseNumber.size() <= 40
+        && isOptionalDateString(data.completedDate)
+        && isOptionalDateString(data.nextDueDate)
+        && data.doctor is string && data.doctor.size() <= 120
+        && data.clinic is string && data.clinic.size() <= 120
+        && data.notes is string && data.notes.size() <= 1000
+        && isOptionalId(data.certificateFileId)
+        && data.certificateFileName is string && data.certificateFileName.size() <= 160
+        && isValidRecordMime(data.certificateMimeType)
+        && data.certificateSizeBytes is int && data.certificateSizeBytes >= 0 && data.certificateSizeBytes <= 2097152
+        && hasConsistentAttachment(data.certificateFileId, data.certificateFileName, data.certificateMimeType, data.certificateSizeBytes)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // 6. Reminder validator
+    function isValidReminder(data, userId) {
+      return data.keys().hasAll(['ownerId', 'title', 'type', 'dueDate', 'notes', 'completed', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'title', 'type', 'dueDate', 'notes', 'completed', 'createdAt', 'updatedAt'])
+        && data.ownerId is string && data.ownerId == userId
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 140
+        && data.type is string && data.type in ['Vaccination', 'Consultation', 'Check-up', 'Custom']
+        && isDateString(data.dueDate)
+        && data.notes is string && data.notes.size() <= 1000
+        && data.completed is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // 7. GrowthMeasurement validator
+    function isValidGrowth(data, userId) {
+      return data.keys().hasAll(['ownerId', 'date', 'heightCm', 'weightKg', 'notes', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'date', 'heightCm', 'weightKg', 'notes', 'createdAt', 'updatedAt'])
+        && data.ownerId is string && data.ownerId == userId
+        && isDateString(data.date)
+        && data.heightCm is number && data.heightCm > 0 && data.heightCm <= 250
+        && data.weightKg is number && data.weightKg > 0 && data.weightKg <= 200
+        && data.notes is string && data.notes.size() <= 500
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // 8. PrivateFileMeta validator
+    function isValidFileMeta(data, userId) {
+      return data.keys().hasAll(['ownerId', 'fileName', 'mimeType', 'sizeBytes', 'totalChunks', 'createdAt'])
+        && data.keys().hasOnly(['ownerId', 'fileName', 'mimeType', 'sizeBytes', 'totalChunks', 'createdAt'])
+        && data.ownerId is string && data.ownerId == userId
+        && data.fileName is string && data.fileName.size() >= 1 && data.fileName.size() <= 160
+        && isValidUploadMime(data.mimeType)
+        && data.sizeBytes is int && data.sizeBytes >= 1 && data.sizeBytes <= 2097152
+        && data.totalChunks is int && data.totalChunks >= 1 && data.totalChunks <= 4
+        && data.createdAt is timestamp;
+    }
+
+    // 9. PrivateFileChunk validator
+    function isValidFileChunk(data, userId) {
+      return data.keys().hasAll(['ownerId', 'fileId', 'chunkIndex', 'data', 'createdAt'])
+        && data.keys().hasOnly(['ownerId', 'fileId', 'chunkIndex', 'data', 'createdAt'])
+        && data.ownerId is string && data.ownerId == userId
+        && isValidId(data.fileId)
+        && data.chunkIndex is int && data.chunkIndex >= 0 && data.chunkIndex <= 3
+        && data.data is string && data.data.size() >= 1 && data.data.size() <= 750000
+        && data.createdAt is timestamp;
+    }
+
+    // User-scoped collections
+    match /users/{userId} {
+      // Child Profile (single doc)
+      match /profile/child {
+        allow get: if isOwner(userId) && isValidId(userId);
+        allow create: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && isValidChildProfile(incoming(), userId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && isValidChildProfile(incoming(), userId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'dob', 'photoFileId', 'gender', 'bloodGroup', 'updatedAt']);
+        allow delete: if isVerifiedOwner(userId) && isValidId(userId);
+      }
+
+      // Milestones
+      match /milestones/{milestoneId} {
+        allow get: if isOwner(userId) && isValidId(milestoneId);
+        allow list: if isOwner(userId) && existing().ownerId == request.auth.uid;
+        allow create: if isVerifiedOwner(userId)
+          && isValidId(milestoneId)
+          && isValidMilestone(incoming(), userId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isVerifiedOwner(userId)
+          && isValidId(milestoneId)
+          && isValidMilestone(incoming(), userId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && (
+            incoming().diff(existing()).affectedKeys().hasOnly(['title', 'description', 'date', 'category', 'photoFileIds', 'updatedAt'])
+            || incoming().diff(existing()).affectedKeys().hasOnly(['photoFileIds', 'updatedAt'])
+          );
+        allow delete: if isVerifiedOwner(userId) && isValidId(milestoneId);
+      }
+
+      // Memories
+      match /memories/{memoryId} {
+        allow get: if isOwner(userId) && isValidId(memoryId);
+        allow list: if isOwner(userId) && existing().ownerId == request.auth.uid;
+        allow create: if isVerifiedOwner(userId)
+          && isValidId(memoryId)
+          && isValidMemory(incoming(), userId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && existsAfter(/databases/$(database)/documents/users/$(userId)/files/$(incoming().fileId));
+        allow update: if isVerifiedOwner(userId)
+          && isValidId(memoryId)
+          && isValidMemory(incoming(), userId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().fileId == existing().fileId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && (
+            incoming().diff(existing()).affectedKeys().hasOnly(['caption', 'date', 'album', 'milestoneId', 'updatedAt'])
+            || incoming().diff(existing()).affectedKeys().hasOnly(['milestoneId', 'updatedAt'])
+          );
+        allow delete: if isVerifiedOwner(userId) && isValidId(memoryId);
+      }
+
+      // Health Records
+      match /healthRecords/{recordId} {
+        allow get: if isOwner(userId) && isValidId(recordId);
+        allow list: if isOwner(userId) && existing().ownerId == request.auth.uid;
+        allow create: if isVerifiedOwner(userId)
+          && isValidId(recordId)
+          && isValidHealthRecord(incoming(), userId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isVerifiedOwner(userId)
+          && isValidId(recordId)
+          && isValidHealthRecord(incoming(), userId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['title', 'category', 'doctor', 'consultationDate', 'notes', 'fileId', 'fileName', 'mimeType', 'sizeBytes', 'updatedAt']);
+        allow delete: if isVerifiedOwner(userId) && isValidId(recordId);
+      }
+
+      // Vaccinations
+      match /vaccinations/{vaccinationId} {
+        allow get: if isOwner(userId) && isValidId(vaccinationId);
+        allow list: if isOwner(userId) && existing().ownerId == request.auth.uid;
+        allow create: if isVerifiedOwner(userId)
+          && isValidId(vaccinationId)
+          && isValidVaccination(incoming(), userId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isVerifiedOwner(userId)
+          && isValidId(vaccinationId)
+          && isValidVaccination(incoming(), userId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && (
+            incoming().diff(existing()).affectedKeys().hasOnly(['vaccineName', 'doseNumber', 'completedDate', 'nextDueDate', 'doctor', 'clinic', 'notes', 'certificateFileId', 'certificateFileName', 'certificateMimeType', 'certificateSizeBytes', 'updatedAt'])
+            || incoming().diff(existing()).affectedKeys().hasOnly(['completedDate', 'updatedAt'])
+          );
+        allow delete: if isVerifiedOwner(userId) && isValidId(vaccinationId);
+      }
+
+      // Reminders
+      match /reminders/{reminderId} {
+        allow get: if isOwner(userId) && isValidId(reminderId);
+        allow list: if isOwner(userId) && existing().ownerId == request.auth.uid;
+        allow create: if isVerifiedOwner(userId)
+          && isValidId(reminderId)
+          && isValidReminder(incoming(), userId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isVerifiedOwner(userId)
+          && isValidId(reminderId)
+          && isValidReminder(incoming(), userId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && (
+            incoming().diff(existing()).affectedKeys().hasOnly(['title', 'type', 'dueDate', 'notes', 'completed', 'updatedAt'])
+            || incoming().diff(existing()).affectedKeys().hasOnly(['completed', 'updatedAt'])
+          );
+        allow delete: if isVerifiedOwner(userId) && isValidId(reminderId);
+      }
+
+      // Growth Measurements
+      match /growth/{entryId} {
+        allow get: if isOwner(userId) && isValidId(entryId);
+        allow list: if isOwner(userId) && existing().ownerId == request.auth.uid;
+        allow create: if isVerifiedOwner(userId)
+          && isValidId(entryId)
+          && isValidGrowth(incoming(), userId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isVerifiedOwner(userId)
+          && isValidId(entryId)
+          && isValidGrowth(incoming(), userId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['date', 'heightCm', 'weightKg', 'notes', 'updatedAt']);
+        allow delete: if isVerifiedOwner(userId) && isValidId(entryId);
+      }
+
+      // Private File Metadata (immutable after create; delete to remove)
+      match /files/{fileId} {
+        allow get: if isOwner(userId) && isValidId(fileId);
+        allow list: if isOwner(userId) && existing().ownerId == request.auth.uid;
+        allow create: if isVerifiedOwner(userId)
+          && isValidId(fileId)
+          && isValidFileMeta(incoming(), userId)
+          && incoming().createdAt == request.time;
+        allow update: if false;
+        allow delete: if isVerifiedOwner(userId) && isValidId(fileId);
+      }
+
+      // Private File Chunks (immutable after create; delete to remove)
+      match /fileChunks/{chunkId} {
+        allow get: if isOwner(userId) && isValidId(chunkId);
+        allow list: if isOwner(userId) && existing().ownerId == request.auth.uid;
+        allow create: if isVerifiedOwner(userId)
+          && isValidId(chunkId)
+          && isValidFileChunk(incoming(), userId)
+          && incoming().createdAt == request.time
+          && existsAfter(/databases/$(database)/documents/users/$(userId)/files/$(incoming().fileId));
+        allow update: if false;
+        allow delete: if isVerifiedOwner(userId) && isValidId(chunkId);
+      }
+    }
+  }
+}

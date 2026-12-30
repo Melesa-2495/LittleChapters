@@ -1,0 +1,6 @@
+{
+  "name": "Little Chapters",
+  "description": "A private child development journal for milestones, memories, health records, vaccinations, reminders, and growth measurements.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

@@ -1,0 +1,192 @@
+{
+  "entities": {
+    "ChildProfile": {
+      "title": "ChildProfile",
+      "description": "Private profile information for the child.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "dob": { "type": "string", "minLength": 10, "maxLength": 10, "pattern": "^\\d{4}-\\d{2}-\\d{2}$" },
+        "photoFileId": { "type": "string", "maxLength": 128, "pattern": "^(|[a-zA-Z0-9_\\-]+)$" },
+        "gender": { "type": "string", "enum": ["", "Girl", "Boy", "Non-binary", "Prefer not to say"] },
+        "bloodGroup": { "type": "string", "enum": ["", "A+", "A-", "B+", "B-", "AB+", "AB-", "O+", "O-", "Unknown"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "name", "dob", "photoFileId", "gender", "bloodGroup", "createdAt", "updatedAt"]
+    },
+    "Milestone": {
+      "title": "Milestone",
+      "description": "Chronological developmental milestone entry.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "description": { "type": "string", "maxLength": 1500 },
+        "date": { "type": "string", "minLength": 10, "maxLength": 10, "pattern": "^\\d{4}-\\d{2}-\\d{2}$" },
+        "category": { "type": "string", "enum": ["Firsts", "Motor Skills", "Language", "Social", "Cognitive", "Health", "Achievement", "Other"] },
+        "photoFileIds": { "type": "array", "description": "Up to 6 private photo file IDs." },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "title", "description", "date", "category", "photoFileIds", "createdAt", "updatedAt"]
+    },
+    "Memory": {
+      "title": "Memory",
+      "description": "Photo memory metadata linked to an album and optionally a milestone.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "fileId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "fileName": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "mimeType": { "type": "string", "enum": ["image/jpeg", "image/png", "image/webp"] },
+        "caption": { "type": "string", "maxLength": 500 },
+        "date": { "type": "string", "minLength": 10, "maxLength": 10, "pattern": "^\\d{4}-\\d{2}-\\d{2}$" },
+        "album": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "milestoneId": { "type": "string", "maxLength": 128, "pattern": "^(|[a-zA-Z0-9_\\-]+)$" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "fileId", "fileName", "mimeType", "caption", "date", "album", "milestoneId", "createdAt", "updatedAt"]
+    },
+    "HealthRecord": {
+      "title": "HealthRecord",
+      "description": "Prescription, medical report, or lab report metadata.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "minLength": 1, "maxLength": 140 },
+        "category": { "type": "string", "enum": ["Prescription", "Medical Report", "Lab Report", "Consultation Note", "Other"] },
+        "doctor": { "type": "string", "maxLength": 120 },
+        "consultationDate": { "type": "string", "minLength": 10, "maxLength": 10, "pattern": "^\\d{4}-\\d{2}-\\d{2}$" },
+        "notes": { "type": "string", "maxLength": 2000 },
+        "fileId": { "type": "string", "maxLength": 128, "pattern": "^(|[a-zA-Z0-9_\\-]+)$" },
+        "fileName": { "type": "string", "maxLength": 160 },
+        "mimeType": { "type": "string", "enum": ["", "application/pdf", "image/jpeg", "image/png", "image/webp"] },
+        "sizeBytes": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "title", "category", "doctor", "consultationDate", "notes", "fileId", "fileName", "mimeType", "sizeBytes", "createdAt", "updatedAt"]
+    },
+    "Vaccination": {
+      "title": "Vaccination",
+      "description": "Vaccination dose record with optional certificate attachment.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "vaccineName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "doseNumber": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "completedDate": { "type": "string", "maxLength": 10, "pattern": "^(|\\d{4}-\\d{2}-\\d{2})$" },
+        "nextDueDate": { "type": "string", "maxLength": 10, "pattern": "^(|\\d{4}-\\d{2}-\\d{2})$" },
+        "doctor": { "type": "string", "maxLength": 120 },
+        "clinic": { "type": "string", "maxLength": 120 },
+        "notes": { "type": "string", "maxLength": 1000 },
+        "certificateFileId": { "type": "string", "maxLength": 128, "pattern": "^(|[a-zA-Z0-9_\\-]+)$" },
+        "certificateFileName": { "type": "string", "maxLength": 160 },
+        "certificateMimeType": { "type": "string", "enum": ["", "application/pdf", "image/jpeg", "image/png", "image/webp"] },
+        "certificateSizeBytes": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "vaccineName", "doseNumber", "completedDate", "nextDueDate", "doctor", "clinic", "notes", "certificateFileId", "certificateFileName", "certificateMimeType", "certificateSizeBytes", "createdAt", "updatedAt"]
+    },
+    "Reminder": {
+      "title": "Reminder",
+      "description": "In-app reminder for vaccinations, consultations, check-ups, or custom events.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "minLength": 1, "maxLength": 140 },
+        "type": { "type": "string", "enum": ["Vaccination", "Consultation", "Check-up", "Custom"] },
+        "dueDate": { "type": "string", "minLength": 10, "maxLength": 10, "pattern": "^\\d{4}-\\d{2}-\\d{2}$" },
+        "notes": { "type": "string", "maxLength": 1000 },
+        "completed": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "title", "type", "dueDate", "notes", "completed", "createdAt", "updatedAt"]
+    },
+    "GrowthMeasurement": {
+      "title": "GrowthMeasurement",
+      "description": "Historical height and weight measurement entry.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "date": { "type": "string", "minLength": 10, "maxLength": 10, "pattern": "^\\d{4}-\\d{2}-\\d{2}$" },
+        "heightCm": { "type": "number" },
+        "weightKg": { "type": "number" },
+        "notes": { "type": "string", "maxLength": 500 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "date", "heightCm", "weightKg", "notes", "createdAt", "updatedAt"]
+    },
+    "PrivateFileMeta": {
+      "title": "PrivateFileMeta",
+      "description": "Metadata for an uploaded private file stored in chunks.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "fileName": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "mimeType": { "type": "string", "enum": ["image/jpeg", "image/png", "image/webp", "application/pdf"] },
+        "sizeBytes": { "type": "integer" },
+        "totalChunks": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "fileName", "mimeType", "sizeBytes", "totalChunks", "createdAt"]
+    },
+    "PrivateFileChunk": {
+      "title": "PrivateFileChunk",
+      "description": "Base64 chunk of a private uploaded file.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "fileId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "chunkIndex": { "type": "integer" },
+        "data": { "type": "string", "minLength": 1, "maxLength": 750000 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "fileId", "chunkIndex", "data", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}/profile/child": {
+      "schema": { "$ref": "#/entities/ChildProfile" },
+      "description": "Single private child profile per authenticated parent."
+    },
+    "/users/{userId}/milestones/{milestoneId}": {
+      "schema": { "$ref": "#/entities/Milestone" },
+      "description": "Private developmental milestones for the user's child."
+    },
+    "/users/{userId}/memories/{memoryId}": {
+      "schema": { "$ref": "#/entities/Memory" },
+      "description": "Private memory photo metadata entries."
+    },
+    "/users/{userId}/healthRecords/{recordId}": {
+      "schema": { "$ref": "#/entities/HealthRecord" },
+      "description": "Private prescriptions, medical reports, and lab reports."
+    },
+    "/users/{userId}/vaccinations/{vaccinationId}": {
+      "schema": { "$ref": "#/entities/Vaccination" },
+      "description": "Private vaccination records and certificate references."
+    },
+    "/users/{userId}/reminders/{reminderId}": {
+      "schema": { "$ref": "#/entities/Reminder" },
+      "description": "Private reminders for check-ups, consultations, vaccinations, and custom events."
+    },
+    "/users/{userId}/growth/{entryId}": {
+      "schema": { "$ref": "#/entities/GrowthMeasurement" },
+      "description": "Private historical height and weight measurements."
+    },
+    "/users/{userId}/files/{fileId}": {
+      "schema": { "$ref": "#/entities/PrivateFileMeta" },
+      "description": "Private file metadata records owned by the user."
+    },
+    "/users/{userId}/fileChunks/{chunkId}": {
+      "schema": { "$ref": "#/entities/PrivateFileChunk" },
+      "description": "Private base64 chunks belonging to uploaded files."
+    }
+  }
+}
